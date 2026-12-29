@@ -1,0 +1,53 @@
+29.12.2026
+Poniższy setup testowany na Aurora oraz Bazzite od Universalblue.
+Obraz systemu nienaruszony (bez użycia rpm-ostree).
+
+
+#### Rozumowanie
+
+pcsc od razu wpieczone w obraz systemu - potrzebny jedynie frontend który obsłuży reszte uwierzytelniania/zmiany pinów itp.
+Na tę potrzebę wykorzystałem Distrobox Ubuntu.
+
+Do uwierzytelniania w Internecie Firefox zainstalowany przez flatpak.
+Próby zestawienia na Chromium (redundancja) zakończone fiaskiem.
+
+Host (bazzite/aurora) - flatpak Firefox, usługi pcsc
+Distrobox ubuntu - e dowod manager/eDOSign/e dowod monitor
+
+#### Instalacja
+
+Na hoście:
+
+Ściągnij "e dowod menedżer" oraz "e dowód podpis elektroniczny" dla systemu Linux.
+https://www.gov.pl/web/mswia/oprogramowanie-do-pobrania
+
+`distrobox create --name ubuntu-edowod --image docker.io/library/ubuntu:24.04 --yes`
+`distrobox enter ubuntu-edowod`
+
+W kontenerze ubuntu:
+``` bash
+sudo apt install libxkbcommon-x11-0 pcsc-tools libnss3-tools libxcb-shape0 libxcb-util1  # potrzebne zależności
+
+~/Pobrane/eDOSign-<nr wersji>.run  # przeklikać instalacje
+~/Pobrane/e-dowód-<nr. wersji>.run   # przeklikać instalacje
+
+distrobox-export --app edo-sign
+distrobox-export --app e-dowod_manager
+distrobox-export --app e-dowod_monitor  # trzeba włączyć "z ręki" przed zeskanowaniem dowodu, albo dodać do autostartu i zapomnieć
+
+mkdir -p ~/.local/lib/
+
+cp /opt/e-dowod/e-dowod-pkcs11-64.so /opt/e-dowod/libShared.so ~/.local/lib/  # udostępnienie kontaktu przeglądarce Firefox
+```
+
+Na hoście:
+``` bash
+# nadanie flatpakowi Firefoxa dostępu tylko do odczytu (:ro, read only) do wyeksportowanych z kontenera plików .so oraz systemowego pcscd
+# flaga --user oznacza, że ta zmiana dotyczy wyłącznie danego użytkownika
+flatpak override --user --filesystem=~/.local/lib:ro --filesystem=/run/pcscd:ro org.mozilla.firefox
+``` 
+
+Firefox -> Ustawienia -> Prywatność i bezpieczeństwo -> Ustawienia zaawansowane -> Certyfikaty -> Urządzenia zabezpieczające -> wczytaj
+- nazwa dowolna (np. e-dowód)
+- znajdź dokładną ściężkę do pliku (zapewne `/var/home/$USER/.local/lib/e-dowod-pkcs11-64.so`) i wklej w okienko!
+Jeżeli użyjesz eksploratora plików ścieżka zostanie podmieniona na /run/flatpak...
